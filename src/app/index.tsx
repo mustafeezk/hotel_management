@@ -1,63 +1,77 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  Button,
+  StyleSheet,
+} from 'react-native';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+import * as LocalAuthentication from 'expo-local-authentication';
 
 export default function HomeScreen() {
+
+  const [status, setStatus] = useState('Checking authentication...');
+
+  const verifyBiometric = async () => {
+    try {
+      // 1. Check biometric hardware
+      const hasHardware =
+        await LocalAuthentication.hasHardwareAsync();
+
+      if (!hasHardware) {
+        setStatus('Biometric hardware not available');
+        return;
+      }
+
+      // 2. Check whether biometrics are enrolled
+      const isEnrolled =
+        await LocalAuthentication.isEnrolledAsync();
+
+      if (!isEnrolled) {
+        setStatus('Please register biometrics in phone settings');
+        return;
+      }
+
+      // 3. Authenticate the user
+      const result =
+        await LocalAuthentication.authenticateAsync({
+          promptMessage: 'Verify your identity',
+          disableDeviceFallback: true,
+          biometricsSecurityLevel: 'strong',
+        });
+
+      // 4. Check the result
+      if (result.success) {
+        setStatus('Authentication successful!');
+      } else {
+        setStatus(`Authentication failed: ${result.error}`);
+      }
+
+    } catch (error) {
+      setStatus('Something went wrong');
+      console.log(error);
+    }
+  };
+
+  // Run when the screen opens
+  useEffect(() => {
+    verifyBiometric();
+  }, []);
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <View style={styles.container}>
+      <Text style={styles.title}>
+        Biometric Authentication
+      </Text>
+      <Text style={styles.title}>{status}</Text>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+      
+      <Button
+        title="Try Again"
+        onPress={verifyBiometric}
+      />
+    </View>
   );
 }
 
@@ -65,34 +79,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    padding: 20,
   },
   title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+    fontSize: 22,
+    marginBottom: 20,
+    color: 'white',
   },
 });

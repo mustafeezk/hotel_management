@@ -1,0 +1,9 @@
+ALTER TABLE bookings
+    DROP CHECK bookings_chk_1,
+    ADD CONSTRAINT bookings_chk_1 CHECK (
+        check_out_date > check_in_date
+        OR (
+            check_out_date = check_in_date
+            AND check_out_time > check_in_time
+        )
+    );
